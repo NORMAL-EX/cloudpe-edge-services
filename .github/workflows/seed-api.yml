@@ -1,0 +1,24 @@
+name: Seed Edge API data
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CATALOG_REFRESH_TOKEN: ${{ secrets.CATALOG_REFRESH_TOKEN }}
+    steps:
+      - name: Validate seed token
+        run: test -n "${CATALOG_REFRESH_TOKEN}"
+      - name: Import API and LetRecovery data into EdgeOne Blob
+        run: >-
+          curl --fail-with-body --silent --show-error
+          --max-time 120
+          --request POST
+          --header "X-Catalog-Refresh-Token: ${CATALOG_REFRESH_TOKEN}"
+          "https://cloudpe-edge-download-gateway-acjkngge.edgeone.cool/api-edge?__cloudpe_path=%2Finternal%2Fseed"

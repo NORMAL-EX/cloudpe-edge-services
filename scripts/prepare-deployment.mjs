@@ -2,7 +2,8 @@ import fs from "node:fs/promises";
 
 const routesPath = ".edgeone/routes.json";
 const routes = JSON.parse(await fs.readFile(routesPath, "utf8"));
-routes.routes = routes.routes.filter((route) => route.handle !== "filesystem");
+routes.routes = routes.routes.filter((route) =>
+  route.handle !== "filesystem" && route["server-name"] !== "api-node");
 let hasNodeFunctions = false;
 try {
   const nodeConfig = JSON.parse(await fs.readFile(".edgeone/cloud-functions/api-node/config.json", "utf8"));
