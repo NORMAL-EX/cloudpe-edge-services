@@ -36,4 +36,12 @@ npm run catalog:edgeless
 
 将仓库部署为 EdgeOne Makers 项目，然后绑定四个 `*-edgeone.cloud-pe.cn` 域名。网关只接受 GET/HEAD，保留 Range 和签名查询参数，并透传上游重定向；大文件不会写入 EdgeOne Blob。
 
+EdgeOne CLI 编译完成后、打包 `.edgeone` 前运行：
+
+```bash
+npm run prepare:deployment
+```
+
+这会移除纯网关不需要的 `filesystem` 路由，确保包括 `/` 在内的所有路径都进入 Edge Function。
+
 `bbs`、`chat`、`twikoo`、`status`、`onetap` 不属于本项目，也不会接入 EdgeOne。
