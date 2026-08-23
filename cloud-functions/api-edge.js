@@ -11,7 +11,7 @@ import {
 
 const STORE_NAME = "cloudpe-catalog";
 const INTERNAL_PREFIX = "/api-edge";
-const SEED_BATCH_SIZE = 3;
+const SEED_BATCH_SIZE = 1;
 const JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8" };
 
 export default async function onRequest({ request, env }) {
@@ -143,7 +143,7 @@ async function seedAPI(request, env, store) {
     }
   });
   const changed = writes.filter(Boolean).length;
-  if (batch === 0) await rebuildBundles(store);
+  if (sources.some(([key]) => key === "api/v2/plugins.json")) await rebuildBundles(store);
   return json(200, { code: 200, message: "success", batch, total_batches: totalBatches, fetched: results.length, changed });
 }
 

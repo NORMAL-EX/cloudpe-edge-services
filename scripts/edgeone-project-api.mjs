@@ -59,6 +59,10 @@ async function createDomain(projectID, domain) {
   return callAPI("CreatePagesZoneCustomDomain", { ProjectId: projectID, Domain: domain });
 }
 
+async function deleteDomain(projectID, domain) {
+  return callAPI("DeletePagesProjectCustomDomains", { ProjectId: projectID, CustomDomains: [domain] });
+}
+
 async function domainStatus(projectID, domain) {
   return callAPI("DescribePagesZoneCustomDomains", { ProjectId: projectID, Domain: domain });
 }
@@ -90,14 +94,26 @@ async function setProjectEnv(projectID, key, value) {
   return { Key: key, Updated: Boolean(existing) };
 }
 
+async function seedFromLocalMachine(projectID) {
+  const current = await callAPI("DescribePagesProjectEnvs", { ProjectId: projectID });
+  const token = current.EnvVars?.find((item) => item.Key === "CATALOG_REFRESH_TOKEN")?.Value;
+  if (!token) throw new Error("CATALOG_REFRESH_TOKEN is not configured in EdgeOne");
+  process.env.CATALOG_REFRESH_TOKEN = token;
+  await import("./seed-edge-api.mjs");
+  delete process.env.CATALOG_REFRESH_TOKEN;
+  return { Seeded: true };
+}
+
 const [command, first, second, third] = process.argv.slice(2);
 let result;
 if (command === "ensure") result = await ensureProject(first);
 else if (command === "domain-create") result = await createDomain(first, second);
+else if (command === "domain-delete") result = await deleteDomain(first, second);
 else if (command === "domain-status") result = await domainStatus(first, second);
 else if (command === "deployment-latest") result = await latestDeployment(first);
 else if (command === "env-list") result = await listProjectEnvKeys(first);
 else if (command === "env-set") result = await setProjectEnv(first, second, third);
-else throw new Error("usage: edgeone-project-api.mjs <ensure name|domain-create project domain|domain-status project domain|env-list project|env-set project key value>");
+else if (command === "seed-local") result = await seedFromLocalMachine(first);
+else throw new Error("usage: edgeone-project-api.mjs <ensure name|domain-create project domain|domain-delete project domain|domain-status project domain|env-list project|env-set project key value|seed-local project>");
 
 process.stdout.write(`${JSON.stringify(result)}\n`);
