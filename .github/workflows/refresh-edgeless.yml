@@ -14,9 +14,10 @@ concurrency:
 
 jobs:
   refresh:
-    if: ${{ secrets.EDGEONE_BLOB_API_TOKEN != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      CATALOG_REFRESH_TOKEN: ${{ secrets.CATALOG_REFRESH_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,8 +26,17 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm run refresh:edgeless
-        env:
-          EDGEONE_BLOB_PROJECT_ID: ${{ secrets.EDGEONE_BLOB_PROJECT_ID }}
-          EDGEONE_BLOB_API_TOKEN: ${{ secrets.EDGEONE_BLOB_API_TOKEN }}
-          EDGEONE_BLOB_STORE: cloudpe-catalog
+      - run: npm run catalog:edgeless
+      - id: changes
+        run: npm run check:edgeless
+      - name: Validate refresh token
+        if: steps.changes.outputs.changed == 'true'
+        run: test -n "${CATALOG_REFRESH_TOKEN}"
+      - name: Refresh EdgeOne catalog
+        if: steps.changes.outputs.changed == 'true'
+        run: >-
+          curl --fail-with-body --silent --show-error
+          --retry 3 --retry-all-errors
+          --request POST
+          --header "X-Catalog-Refresh-Token: ${CATALOG_REFRESH_TOKEN}"
+          "https://cloudpe-edge-download-gateway-acjkngge.edgeone.cool/internal/refresh-edgeless"

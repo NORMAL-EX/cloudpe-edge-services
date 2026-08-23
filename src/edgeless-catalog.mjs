@@ -145,8 +145,12 @@ export async function writeEdgelessCatalog(outputDirectory = "dist/catalog") {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const manifest = await writeEdgelessCatalog(process.argv[2] || "dist/catalog");
-  process.stdout.write(`${JSON.stringify(manifest)}\n`);
+  writeEdgelessCatalog(process.argv[2] || "dist/catalog")
+    .then((manifest) => process.stdout.write(`${JSON.stringify(manifest)}\n`))
+    .catch((error) => {
+      process.stderr.write(`${error?.stack || error}\n`);
+      process.exitCode = 1;
+    });
 }
 
 export { humanSize, pluginName };

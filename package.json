@@ -6,6 +6,7 @@
   "license": "MIT",
   "scripts": {
     "catalog:edgeless": "node src/edgeless-catalog.mjs",
+    "check:edgeless": "node src/check-edgeless-change.mjs",
     "publish:edgeless": "node src/publish-edgeless.mjs",
     "refresh:edgeless": "node src/refresh-edgeless.mjs",
     "prepare:deployment": "node scripts/prepare-deployment.mjs",
