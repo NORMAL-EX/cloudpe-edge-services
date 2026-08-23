@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import defaultRecommendations from "./recommended-plugins.mjs";
 
 const DEFAULT_SOURCE = "https://zfile.edgeless.top";
 const DEFAULT_ROOT = "/插件包";
@@ -80,6 +81,7 @@ export async function buildEdgelessCatalog({
   source = DEFAULT_SOURCE,
   root = DEFAULT_ROOT,
   publicBase = DEFAULT_PUBLIC_BASE,
+  recommendations = defaultRecommendations,
   minimumCategories = 10,
   minimumFiles = 20,
 } = {}) {
@@ -110,13 +112,24 @@ export async function buildEdgelessCatalog({
   if (nonEmpty.length < minimumCategories || fileCount < minimumFiles) {
     throw new Error(`catalog safety threshold failed: ${nonEmpty.length} categories, ${fileCount} files`);
   }
+  const byName = new Map();
+  for (const category of nonEmpty) {
+    for (const plugin of category.list) {
+      if (!byName.has(plugin.name)) byName.set(plugin.name, plugin);
+    }
+  }
+  const featured = recommendations.map((name) => byName.get(name)).filter(Boolean);
+  const data = featured.length > 0
+    ? [{ category: "精选插件", list: featured }, ...nonEmpty]
+    : nonEmpty;
   return {
-    catalog: { code: 200, message: "success", data: nonEmpty },
+    catalog: { code: 200, message: "success", data },
     manifest: {
       generated_at: new Date().toISOString(),
       source: `${source}${root}`,
-      categories: nonEmpty.length,
+      categories: data.length,
       files: fileCount,
+      featured: featured.length,
     },
   };
 }

@@ -27,3 +27,26 @@ test("builds signed gateway links from public OpenList listings", async () => {
   assert.equal(result.catalog.data[0].list[0].link,
     "https://el-edgeone.cloud-pe.cn/%E5%88%86%E7%B1%BB/Tool_1.0_Author.7z?sign=abc%3D%3A0");
 });
+
+test("keeps the legacy featured category in recommendation order", async () => {
+  const fetchImpl = async (_url, init) => {
+    const { path } = JSON.parse(init.body);
+    const content = path === "/插件包"
+      ? [{ name: "分类", is_dir: true }]
+      : [
+          { name: "Second_2_A.7z", is_dir: false, size: 2, sign: "s2:0" },
+          { name: "First_1_A.7z", is_dir: false, size: 1, sign: "s1:0" },
+        ];
+    return Response.json({ code: 200, data: { content } });
+  };
+  const result = await buildEdgelessCatalog({
+    fetchImpl,
+    recommendations: ["First", "Second"],
+    minimumCategories: 1,
+    minimumFiles: 1,
+  });
+  assert.equal(result.catalog.data[0].category, "精选插件");
+  assert.deepEqual(result.catalog.data[0].list.map((plugin) => plugin.name), ["First", "Second"]);
+  assert.equal(result.manifest.files, 2);
+  assert.equal(result.manifest.featured, 2);
+});
