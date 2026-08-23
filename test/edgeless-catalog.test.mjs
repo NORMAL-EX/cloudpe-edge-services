@@ -11,7 +11,7 @@ test("parses plugin names and sizes compatibly", () => {
   assert.equal(humanSize(1536), "1.5KB");
 });
 
-test("builds signed gateway links from public OpenList listings", async () => {
+test("builds signed direct links from public OpenList listings", async () => {
   const fetchImpl = async (_url, init) => {
     const { path } = JSON.parse(init.body);
     const content = path === "/插件包"
@@ -25,7 +25,7 @@ test("builds signed gateway links from public OpenList listings", async () => {
     minimumFiles: 1,
   });
   assert.equal(result.catalog.data[0].list[0].link,
-    "https://el-edgeone.cloud-pe.cn/%E5%88%86%E7%B1%BB/Tool_1.0_Author.7z?sign=abc%3D%3A0");
+    "https://zfile.edgeless.top/d/%E6%8F%92%E4%BB%B6%E5%8C%85/%E5%88%86%E7%B1%BB/Tool_1.0_Author.7z?sign=abc%3D%3A0");
 });
 
 test("keeps the legacy featured category in recommendation order", async () => {

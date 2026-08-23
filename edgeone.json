@@ -1,5 +1,11 @@
 {
   "outputDirectory": "public",
+  "cloudFunctions": {
+    "maxDuration": 30,
+    "regions": {
+      "mainland": ["ap-beijing"]
+    }
+  },
   "headers": [
     {
       "source": "/*",

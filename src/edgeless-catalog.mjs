@@ -5,7 +5,7 @@ import defaultRecommendations from "./recommended-plugins.mjs";
 
 const DEFAULT_SOURCE = "https://zfile.edgeless.top";
 const DEFAULT_ROOT = "/插件包";
-const DEFAULT_PUBLIC_BASE = "https://el-edgeone.cloud-pe.cn";
+const DEFAULT_PUBLIC_BASE = "https://zfile.edgeless.top/d/%E6%8F%92%E4%BB%B6%E5%8C%85";
 
 function humanSize(bytes) {
   const units = ["B", "KB", "MB", "GB", "TB", "PB"];

@@ -11,10 +11,6 @@ const HOST_ROUTES = Object.freeze({
     origin: "https://files-edgeone.cloud-pe.cn",
     prefix: "/d/下载",
   },
-  "el-edgeone.cloud-pe.cn": {
-    origin: "https://zfile.edgeless.top",
-    prefix: "/d/插件包",
-  },
 });
 
 function upstreamURL(requestURL, route) {
@@ -28,12 +24,16 @@ function upstreamURL(requestURL, route) {
 
 export async function onRequest({ request }) {
   const incoming = new URL(request.url);
+  if (incoming.pathname === "/v2/edgeless-plugins.json") {
+    incoming.pathname = "/v2/edgeless-plugins";
+    return fetch(new Request(incoming, request));
+  }
   const route = HOST_ROUTES[incoming.hostname.toLowerCase()];
   if (!route) {
-    return Response.json(
-      { code: "UNKNOWN_GATEWAY_HOST", host: incoming.hostname },
-      { status: 404 },
-    );
+    return new Response(JSON.stringify({ code: "UNKNOWN_GATEWAY_HOST", host: incoming.hostname }), {
+      status: 404,
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+    });
   }
 
   if (request.method !== "GET" && request.method !== "HEAD") {
