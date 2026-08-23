@@ -73,28 +73,41 @@ async function seedAPI(request, env, store) {
     throw new APIError(400, `Seed batch must be an integer from 0 to ${totalBatches - 1}`);
   }
   const sources = API_SEED_SOURCES.slice(batch * SEED_BATCH_SIZE, (batch + 1) * SEED_BATCH_SIZE);
-  const results = await mapWithConcurrency(sources, 2, async ([key, url]) => {
-    let response;
+  const allowedKeys = new Set(sources.map(([key]) => key));
+  let results;
+  if ((request.headers.get("content-type") || "").includes("application/json")) {
+    let payload;
     try {
-      response = await fetch(url, {
-        headers: { Accept: "application/json,text/plain;q=0.9,*/*;q=0.1", "User-Agent": "CloudPE-EdgeOne-Migration/1.0" },
-        redirect: "follow",
-      });
-    } catch (error) {
-      throw new APIError(502, `Seed source fetch failed: ${url} (${error?.message || "network error"})`);
+      payload = await request.json();
+    } catch {
+      throw new APIError(400, "Invalid seed JSON body");
     }
-    if (!response.ok) throw new APIError(502, `Seed source failed: ${url} (HTTP ${response.status})`);
-    const content = await response.text();
-    if (!content || content.length > 2_000_000) throw new APIError(502, `Seed source returned invalid size: ${url}`);
-    if (key.endsWith(".json")) {
+    if (!Array.isArray(payload?.items) || payload.items.length !== sources.length) {
+      throw new APIError(400, `Seed batch ${batch} requires exactly ${sources.length} items`);
+    }
+    results = payload.items.map((item) => validateSeedItem(item, allowedKeys));
+    if (new Set(results.map((item) => item.key)).size !== results.length) {
+      throw new APIError(400, "Seed batch contains duplicate keys");
+    }
+  } else {
+    results = await mapWithConcurrency(sources, 2, async ([key, url]) => {
+      let response;
       try {
-        JSON.parse(content);
-      } catch {
-        throw new APIError(502, `Seed source returned invalid JSON: ${url}`);
+        response = await fetch(url, {
+          headers: { Accept: "application/json,text/plain;q=0.9,*/*;q=0.1", "User-Agent": "CloudPE-EdgeOne-Migration/1.0" },
+          redirect: "follow",
+        });
+      } catch (error) {
+        throw new APIError(502, `Seed source fetch failed: ${url} (${error?.message || "network error"})`);
       }
-    }
-    return { key, content, contentType: response.headers.get("content-type") || contentTypeForKey(key) };
-  });
+      if (!response.ok) throw new APIError(502, `Seed source failed: ${url} (HTTP ${response.status})`);
+      return validateSeedItem({
+        key,
+        content: await response.text(),
+        contentType: response.headers.get("content-type") || contentTypeForKey(key),
+      }, allowedKeys);
+    });
+  }
 
   if (batch === 0) {
     results.push({
@@ -132,6 +145,26 @@ async function seedAPI(request, env, store) {
   const changed = writes.filter(Boolean).length;
   if (batch === 0) await rebuildBundles(store);
   return json(200, { code: 200, message: "success", batch, total_batches: totalBatches, fetched: results.length, changed });
+}
+
+function validateSeedItem(item, allowedKeys) {
+  const key = typeof item?.key === "string" ? item.key : "";
+  const content = typeof item?.content === "string" ? item.content : "";
+  if (!allowedKeys.has(key)) throw new APIError(400, `Seed key is not allowed in this batch: ${key || "(empty)"}`);
+  if (!content || Buffer.byteLength(content) > 2_000_000) {
+    throw new APIError(400, `Seed item has invalid size: ${key}`);
+  }
+  if (key.endsWith(".json")) {
+    try {
+      JSON.parse(content);
+    } catch {
+      throw new APIError(400, `Seed item contains invalid JSON: ${key}`);
+    }
+  }
+  const contentType = typeof item?.contentType === "string" && item.contentType.length <= 200
+    ? item.contentType
+    : contentTypeForKey(key);
+  return { key, content, contentType };
 }
 
 async function updateAPI(request, env, store) {
