@@ -1,0 +1,19 @@
+{
+  "name": "cloudpe-edge-services",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "catalog:edgeless": "node src/edgeless-catalog.mjs",
+    "publish:edgeless": "node src/publish-edgeless.mjs",
+    "refresh:edgeless": "node src/refresh-edgeless.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@edgeone/pages-blob": "^0.0.16"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

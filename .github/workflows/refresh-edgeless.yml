@@ -1,0 +1,31 @@
+name: Refresh Edgeless catalog
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: refresh-edgeless-catalog
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run refresh:edgeless
+        env:
+          EDGEONE_BLOB_PROJECT_ID: ${{ secrets.EDGEONE_BLOB_PROJECT_ID }}
+          EDGEONE_BLOB_API_TOKEN: ${{ secrets.EDGEONE_BLOB_API_TOKEN }}
+          EDGEONE_BLOB_STORE: cloudpe-catalog
