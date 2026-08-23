@@ -30,7 +30,7 @@ npm run catalog:edgeless
 - `EDGEONE_BLOB_PROJECT_ID`
 - `EDGEONE_BLOB_API_TOKEN`
 
-工作流会在每小时第 7、37 分钟执行，也支持手动触发。GitHub 定时任务可能延迟，因此公开 API 应始终保留上一份成功快照。
+工作流会在每小时第 7、37 分钟执行，也支持手动触发。未配置 `EDGEONE_BLOB_API_TOKEN` 时任务会安全跳过，不会产生失败的定时运行。GitHub 定时任务可能延迟，因此公开 API 应始终保留上一份成功快照。
 
 ## EdgeOne 网关部署
 
