@@ -11,6 +11,7 @@ import {
 
 const STORE_NAME = "cloudpe-catalog";
 const INTERNAL_PREFIX = "/api-edge";
+const SEED_BATCH_SIZE = 3;
 const JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8" };
 
 export default async function onRequest({ request, env }) {
@@ -62,12 +63,26 @@ function publicStorageKey(pathname, searchParams = new URLSearchParams()) {
 
 async function seedAPI(request, env, store) {
   if (request.method !== "POST") return json(405, { code: 405, message: "Method Not Allowed" }, { Allow: "POST" });
-  assertInternalToken(env?.CATALOG_REFRESH_TOKEN, request.headers.get("X-Catalog-Refresh-Token"));
-  const results = await mapWithConcurrency(API_SEED_SOURCES, 4, async ([key, url]) => {
-    const response = await fetch(url, {
-      headers: { Accept: "application/json,text/plain;q=0.9,*/*;q=0.1", "User-Agent": "CloudPE-EdgeOne-Migration/1.0" },
-      redirect: "follow",
-    });
+  assertInternalToken(
+    env?.CATALOG_REFRESH_TOKEN || process.env.CATALOG_REFRESH_TOKEN,
+    request.headers.get("X-Catalog-Refresh-Token"),
+  );
+  const batch = Number(new URL(request.url).searchParams.get("batch") ?? "0");
+  const totalBatches = Math.ceil(API_SEED_SOURCES.length / SEED_BATCH_SIZE);
+  if (!Number.isInteger(batch) || batch < 0 || batch >= totalBatches) {
+    throw new APIError(400, `Seed batch must be an integer from 0 to ${totalBatches - 1}`);
+  }
+  const sources = API_SEED_SOURCES.slice(batch * SEED_BATCH_SIZE, (batch + 1) * SEED_BATCH_SIZE);
+  const results = await mapWithConcurrency(sources, 2, async ([key, url]) => {
+    let response;
+    try {
+      response = await fetch(url, {
+        headers: { Accept: "application/json,text/plain;q=0.9,*/*;q=0.1", "User-Agent": "CloudPE-EdgeOne-Migration/1.0" },
+        redirect: "follow",
+      });
+    } catch (error) {
+      throw new APIError(502, `Seed source fetch failed: ${url} (${error?.message || "network error"})`);
+    }
     if (!response.ok) throw new APIError(502, `Seed source failed: ${url} (HTTP ${response.status})`);
     const content = await response.text();
     if (!content || content.length > 2_000_000) throw new APIError(502, `Seed source returned invalid size: ${url}`);
@@ -81,25 +96,42 @@ async function seedAPI(request, env, store) {
     return { key, content, contentType: response.headers.get("content-type") || contentTypeForKey(key) };
   });
 
-  results.push({
-    key: "api/index.json",
-    content: `${JSON.stringify({
-      code: 200,
-      message: "success",
-      data: { api: "Cloud-PE", version: "v2", update: "/GetInfo/update.php", health: "/health" },
-    }, null, 2)}\n`,
-    contentType: "application/json; charset=utf-8",
-  });
-
-  const latestEdgeless = await readText(store, "catalog/edgeless-plugins.json", true);
-  if (latestEdgeless) {
-    results.push({ key: "api/v2/edgeless-plugins.json", content: latestEdgeless, contentType: "application/json; charset=utf-8" });
+  if (batch === 0) {
+    results.push({
+      key: "api/index.json",
+      content: `${JSON.stringify({
+        code: 200,
+        message: "success",
+        data: { api: "Cloud-PE", version: "v2", update: "/GetInfo/update.php", health: "/health" },
+      }, null, 2)}\n`,
+      contentType: "application/json; charset=utf-8",
+    });
   }
-  const writes = await mapWithConcurrency(results, 4, (item) =>
-    setIfChanged(store, item.key, item.content, item.contentType));
+
+  for (const [sourceKey, aliasKey] of [
+    ["api/v2/data.json", "api/GetInfo/data.json"],
+    ["api/v2/down.json", "api/GetInfo/down.json"],
+  ]) {
+    const source = results.find((item) => item.key === sourceKey);
+    if (source) results.push({ ...source, key: aliasKey });
+  }
+
+  if (batch === 0) {
+    const latestEdgeless = await readText(store, "catalog/edgeless-plugins.json", true);
+    if (latestEdgeless) {
+      results.push({ key: "api/v2/edgeless-plugins.json", content: latestEdgeless, contentType: "application/json; charset=utf-8" });
+    }
+  }
+  const writes = await mapWithConcurrency(results, 4, async (item) => {
+    try {
+      return await setIfChanged(store, item.key, item.content, item.contentType);
+    } catch (error) {
+      throw new APIError(500, `Seed storage write failed: ${item.key} (${error?.message || "storage error"})`);
+    }
+  });
   const changed = writes.filter(Boolean).length;
-  await rebuildBundles(store);
-  return json(200, { code: 200, message: "success", fetched: results.length, changed });
+  if (batch === 0) await rebuildBundles(store);
+  return json(200, { code: 200, message: "success", batch, total_batches: totalBatches, fetched: results.length, changed });
 }
 
 async function updateAPI(request, env, store) {

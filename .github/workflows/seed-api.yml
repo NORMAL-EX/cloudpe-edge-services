@@ -16,9 +16,12 @@ jobs:
       - name: Validate seed token
         run: test -n "${CATALOG_REFRESH_TOKEN}"
       - name: Import API and LetRecovery data into EdgeOne Blob
-        run: >-
-          curl --fail-with-body --silent --show-error
-          --max-time 120
-          --request POST
-          --header "X-Catalog-Refresh-Token: ${CATALOG_REFRESH_TOKEN}"
-          "https://cloudpe-edge-download-gateway-acjkngge.edgeone.cool/api-edge?__cloudpe_path=%2Finternal%2Fseed"
+        run: |
+          for batch in 0 1 2 3 4 5; do
+            curl --fail-with-body --silent --show-error \
+              --max-time 30 \
+              --request POST \
+              --header "X-Catalog-Refresh-Token: ${CATALOG_REFRESH_TOKEN}" \
+              "https://cloudpe-edge-download-gateway-acjkngge.edgeone.cool/api-edge?__cloudpe_path=%2Finternal%2Fseed&batch=${batch}"
+            echo
+          done

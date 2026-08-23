@@ -74,12 +74,30 @@ async function latestDeployment(projectID) {
   return result.Deployments?.[0] || null;
 }
 
-const [command, first, second] = process.argv.slice(2);
+async function listProjectEnvKeys(projectID) {
+  const result = await callAPI("DescribePagesProjectEnvs", { ProjectId: projectID });
+  return (result.EnvVars || []).map(({ Key }) => Key).sort();
+}
+
+async function setProjectEnv(projectID, key, value) {
+  if (!key || !value) throw new Error("env-set requires a non-empty key and value");
+  const current = await callAPI("DescribePagesProjectEnvs", { ProjectId: projectID });
+  const existing = current.EnvVars?.find((item) => item.Key === key);
+  await callAPI("ModifyPagesProjectEnvs", {
+    ProjectId: projectID,
+    EnvVars: [{ ...(existing?.Id ? { Id: existing.Id } : {}), Key: key, Value: value }],
+  });
+  return { Key: key, Updated: Boolean(existing) };
+}
+
+const [command, first, second, third] = process.argv.slice(2);
 let result;
 if (command === "ensure") result = await ensureProject(first);
 else if (command === "domain-create") result = await createDomain(first, second);
 else if (command === "domain-status") result = await domainStatus(first, second);
 else if (command === "deployment-latest") result = await latestDeployment(first);
-else throw new Error("usage: edgeone-project-api.mjs <ensure name|domain-create project domain|domain-status project domain>");
+else if (command === "env-list") result = await listProjectEnvKeys(first);
+else if (command === "env-set") result = await setProjectEnv(first, second, third);
+else throw new Error("usage: edgeone-project-api.mjs <ensure name|domain-create project domain|domain-status project domain|env-list project|env-set project key value>");
 
 process.stdout.write(`${JSON.stringify(result)}\n`);
